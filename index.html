@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Focus Sprint Timer</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0d0d0f;
+    --surface: #13131a;
+    --border: rgba(120, 100, 220, 0.2);
+    --accent: #7c6af5;
+    --accent-dim: rgba(124, 106, 245, 0.15);
+    --accent-glow: rgba(124, 106, 245, 0.35);
+    --green: #4ade80;
+    --green-dim: rgba(74, 222, 128, 0.12);
+    --text: #e4e0f4;
+    --text-muted: #6b6880;
+    --break-color: #38bdf8;
+    --break-dim: rgba(56, 189, 248, 0.12);
+  }
+
+  html, body {
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  }
+
+  body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 32px 16px 48px;
+    gap: 28px;
+  }
+
+  /* Header */
+  header {
+    text-align: center;
+  }
+  header h1 {
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  /* Mode tabs */
+  .mode-tabs {
+    display: flex;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 4px;
+    gap: 2px;
+  }
+  .mode-tab {
+    padding: 7px 20px;
+    border-radius: 5px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    color: var(--text-muted);
+    border: none;
+    background: transparent;
+    transition: all 0.18s;
+    letter-spacing: 0.03em;
+  }
+  .mode-tab.active {
+    background: var(--accent-dim);
+    color: var(--accent);
+    border: 1px solid var(--border);
+  }
+  .mode-tab:hover:not(.active) {
+    color: var(--text);
+  }
+
+  /* Main card */
+  .card {
+    width: 100%;
+    max-width: 480px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 36px 32px 32px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 28px;
+    position: relative;
+    overflow: hidden;
+  }
+  .card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse 70% 50% at 50% 0%, rgba(124,106,245,0.06) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  /* Ring */
+  .ring-wrap {
+    position: relative;
+    width: 200px;
+    height: 200px;
+  }
+  .ring-svg {
+    width: 200px;
+    height: 200px;
+    transform: rotate(-90deg);
+  }
+  .ring-track {
+    fill: none;
+    stroke: rgba(255,255,255,0.05);
+    stroke-width: 6;
+  }
+  .ring-progress {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 6;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 0.5s ease, stroke 0.4s ease;
+  }
+  .ring-center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+  .time-display {
+    font-size: 48px;
+    font-weight: 300;
+    letter-spacing: -0.02em;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .phase-label {
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+  .sprint-count {
+    font-size: 11px;
+    color: var(--text-muted);
+    letter-spacing: 0.06em;
+  }
+
+  /* Task input */
+  .task-section {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .task-label {
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+  .task-input {
+    width: 100%;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 14px;
+    color: var(--text);
+    font-family: inherit;
+    outline: none;
+    transition: border-color 0.18s;
+  }
+  .task-input:focus {
+    border-color: var(--accent);
+  }
+  .task-input::placeholder {
+    color: var(--text-muted);
+  }
+
+  /* Controls */
+  .controls {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+  }
+  .btn-main {
+    padding: 12px 40px;
+    background: var(--accent);
+    border: none;
+    border-radius: 8px;
+    color: #fff;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+    transition: opacity 0.15s, transform 0.1s;
+    letter-spacing: 0.03em;
+  }
+  .btn-main:hover { opacity: 0.88; }
+  .btn-main:active { transform: scale(0.97); }
+  .btn-icon {
+    width: 42px;
+    height: 42px;
+    border-radius: 8px;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    font-size: 16px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: color 0.15s, border-color 0.15s;
+  }
+  .btn-icon:hover { color: var(--text); border-color: rgba(255,255,255,0.2); }
+
+  /* Duration pickers */
+  .duration-row {
+    width: 100%;
+    display: flex;
+    gap: 10px;
+  }
+  .duration-item {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 8px;
+  }
+  .duration-item label {
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+  .duration-item select {
+    background: transparent;
+    border: none;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 18px;
+    font-weight: 300;
+    text-align: center;
+    outline: none;
+    cursor: pointer;
+    width: 100%;
+  }
+  .duration-item select option {
+    background: #1a1a24;
+  }
+
+  /* Heatmap */
+  .heatmap-section {
+    width: 100%;
+    max-width: 480px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .section-title {
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+  .heatmap-grid {
+    display: grid;
+    grid-template-columns: repeat(12, 1fr);
+    gap: 4px;
+  }
+  .heat-cell {
+    aspect-ratio: 1;
+    border-radius: 3px;
+    background: rgba(255,255,255,0.04);
+    position: relative;
+    cursor: default;
+    transition: transform 0.1s;
+  }
+  .heat-cell:hover { transform: scale(1.15); }
+  .heat-cell[data-count="1"] { background: rgba(124,106,245,0.25); }
+  .heat-cell[data-count="2"] { background: rgba(124,106,245,0.50); }
+  .heat-cell[data-count="3"] { background: rgba(124,106,245,0.70); }
+  .heat-cell[data-count="4"] { background: rgba(124,106,245,0.90); }
+  .heat-hour-labels {
+    display: grid;
+    grid-template-columns: repeat(12, 1fr);
+    gap: 4px;
+  }
+  .heat-hour-label {
+    text-align: center;
+    font-size: 9px;
+    color: var(--text-muted);
+    letter-spacing: 0.04em;
+  }
+
+  /* Log */
+  .log-section {
+    width: 100%;
+    max-width: 480px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .log-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .btn-clear {
+    font-size: 11px;
+    color: var(--text-muted);
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-family: inherit;
+    letter-spacing: 0.06em;
+    transition: color 0.15s;
+  }
+  .btn-clear:hover { color: #f87171; }
+  .log-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 220px;
+    overflow-y: auto;
+  }
+  .log-list::-webkit-scrollbar { width: 4px; }
+  .log-list::-webkit-scrollbar-track { background: transparent; }
+  .log-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 2px; }
+  .log-empty {
+    font-size: 13px;
+    color: var(--text-muted);
+    text-align: center;
+    padding: 16px 0;
+  }
+  .log-entry {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    background: rgba(255,255,255,0.03);
+    border-radius: 8px;
+    border: 1px solid rgba(255,255,255,0.05);
+  }
+  .log-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .log-dot.focus { background: var(--accent); }
+  .log-dot.break { background: var(--break-color); }
+  .log-task {
+    flex: 1;
+    font-size: 13px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .log-meta {
+    font-size: 11px;
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+
+  /* Stats row */
+  .stats-row {
+    width: 100%;
+    max-width: 480px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+  }
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .stat-value {
+    font-size: 24px;
+    font-weight: 300;
+  }
+  .stat-label {
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  /* Break mode tints */
+  body.break-mode .ring-progress { stroke: var(--break-color); }
+  body.break-mode .btn-main { background: var(--break-color); }
+  body.break-mode .card::before {
+    background: radial-gradient(ellipse 70% 50% at 50% 0%, rgba(56,189,248,0.06) 0%, transparent 70%);
+  }
+
+  /* Ambient pulse when running */
+  @keyframes pulse-glow {
+    0%, 100% { box-shadow: 0 0 0 0 var(--accent-glow); }
+    50% { box-shadow: 0 0 0 8px transparent; }
+  }
+  .card.running {
+    animation: pulse-glow 3s ease-in-out infinite;
+  }
+  body.break-mode .card.running {
+    animation: none;
+  }
+
+  /* Notification banner */
+  .notify {
+    position: fixed;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-80px);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 22px;
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    transition: transform 0.35s cubic-bezier(0.34,1.56,0.64,1);
+    z-index: 100;
+    white-space: nowrap;
+    backdrop-filter: blur(8px);
+  }
+  .notify.show { transform: translateX(-50%) translateY(0); }
+
+  /* Tooltip on heatmap */
+  .tooltip {
+    position: fixed;
+    background: #1e1e2e;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 11px;
+    pointer-events: none;
+    z-index: 200;
+    display: none;
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Focus Sprint Timer</h1>
+</header>
+
+<div class="mode-tabs">
+  <button class="mode-tab active" onclick="setMode('pomodoro')">Pomodoro</button>
+  <button class="mode-tab" onclick="setMode('custom')">Custom</button>
+  <button class="mode-tab" onclick="setMode('flow')">Flow</button>
+</div>
+
+<div class="card" id="mainCard">
+  <div class="ring-wrap">
+    <svg class="ring-svg" viewBox="0 0 200 200">
+      <circle class="ring-track" cx="100" cy="100" r="88"/>
+      <circle class="ring-progress" id="ringProgress" cx="100" cy="100" r="88"
+        stroke-dasharray="553"
+        stroke-dashoffset="0"/>
+    </svg>
+    <div class="ring-center">
+      <div class="time-display" id="timeDisplay">25:00</div>
+      <div class="phase-label" id="phaseLabel">Focus</div>
+      <div class="sprint-count" id="sprintCount">Sprint 1</div>
+    </div>
+  </div>
+
+  <div class="task-section">
+    <div class="task-label">Working on</div>
+    <input class="task-input" id="taskInput" type="text" placeholder="What are you focusing on?" maxlength="80">
+  </div>
+
+  <div class="duration-row" id="durationRow">
+    <div class="duration-item">
+      <label>Focus</label>
+      <select id="focusDur" onchange="resetTimer()">
+        <option value="5">5m</option>
+        <option value="15">15m</option>
+        <option value="20">20m</option>
+        <option value="25" selected>25m</option>
+        <option value="30">30m</option>
+        <option value="45">45m</option>
+        <option value="50">50m</option>
+        <option value="60">60m</option>
+        <option value="90">90m</option>
+      </select>
+    </div>
+    <div class="duration-item">
+      <label>Short break</label>
+      <select id="shortBreakDur" onchange="resetTimer()">
+        <option value="3">3m</option>
+        <option value="5" selected>5m</option>
+        <option value="10">10m</option>
+      </select>
+    </div>
+    <div class="duration-item">
+      <label>Long break</label>
+      <select id="longBreakDur" onchange="resetTimer()">
+        <option value="10">10m</option>
+        <option value="15" selected>15m</option>
+        <option value="20">20m</option>
+        <option value="30">30m</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="btn-icon" title="Skip phase" onclick="skipPhase()">⏭</button>
+    <button class="btn-main" id="startBtn" onclick="toggleTimer()">Start</button>
+    <button class="btn-icon" title="Reset" onclick="resetTimer()">↺</button>
+  </div>
+</div>
+
+<div class="stats-row">
+  <div class="stat-card">
+    <div class="stat-value" id="statSprints">0</div>
+    <div class="stat-label">Sprints today</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-value" id="statMinutes">0m</div>
+    <div class="stat-label">Focus time</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-value" id="statStreak">0</div>
+    <div class="stat-label">Best streak</div>
+  </div>
+</div>
+
+<div class="heatmap-section">
+  <div class="section-title">Today's heatmap</div>
+  <div class="heatmap-grid" id="heatmapGrid"></div>
+  <div class="heat-hour-labels" id="heatLabels"></div>
+</div>
+
+<div class="log-section">
+  <div class="log-header">
+    <div class="section-title">Sprint log</div>
+    <button class="btn-clear" onclick="clearLog()">Clear</button>
+  </div>
+  <div class="log-list" id="logList">
+    <div class="log-empty">No sprints yet — start your first focus session!</div>
+  </div>
+</div>
+
+<div class="notify" id="notify"></div>
+<div class="tooltip" id="tooltip"></div>
+
+<script>
+// ── State ────────────────────────────────────────────────────────────────────
+const CIRCUMFERENCE = 2 * Math.PI * 88; // 553
+
+let mode = 'pomodoro';
+let phase = 'focus';   // 'focus' | 'shortBreak' | 'longBreak'
+let sprintNumber = 1;
+let completedFocusSprints = 0;
+let running = false;
+let intervalId = null;
+let secondsLeft = 0;
+let totalSeconds = 0;
+let startedAt = null;
+let currentTask = '';
+
+const storageKey = 'fst_' + new Date().toDateString();
+
+// ── Persistence ───────────────────────────────────────────────────────────────
+function loadData() {
+  try { return JSON.parse(localStorage.getItem(storageKey)) || { log: [], heatmap: {}, bestStreak: 0 }; }
+  catch { return { log: [], heatmap: {}, bestStreak: 0 }; }
+}
+function saveData(data) {
+  localStorage.setItem(storageKey, JSON.stringify(data));
+}
+
+// ── Mode ─────────────────────────────────────────────────────────────────────
+function setMode(m) {
+  mode = m;
+  document.querySelectorAll('.mode-tab').forEach((t, i) => {
+    t.classList.toggle('active', ['pomodoro','custom','flow'][i] === m);
+  });
+  const row = document.getElementById('durationRow');
+  if (m === 'flow') {
+    // Flow: no forced breaks, runs until manually stopped
+    row.style.opacity = '0.3';
+    row.style.pointerEvents = 'none';
+  } else {
+    row.style.opacity = '1';
+    row.style.pointerEvents = '';
+  }
+  resetTimer();
+}
+
+// ── Timer logic ───────────────────────────────────────────────────────────────
+function getFocusSecs()      { return parseInt(document.getElementById('focusDur').value) * 60; }
+function getShortBreakSecs() { return parseInt(document.getElementById('shortBreakDur').value) * 60; }
+function getLongBreakSecs()  { return parseInt(document.getElementById('longBreakDur').value) * 60; }
+
+function phaseSeconds() {
+  if (mode === 'flow') return Infinity;
+  if (phase === 'focus') return getFocusSecs();
+  if (phase === 'shortBreak') return getShortBreakSecs();
+  return getLongBreakSecs();
+}
+
+function resetTimer() {
+  clearInterval(intervalId);
+  running = false;
+  phase = 'focus';
+  document.body.classList.remove('break-mode');
+  document.getElementById('mainCard').classList.remove('running');
+  document.getElementById('startBtn').textContent = 'Start';
+  document.getElementById('phaseLabel').textContent = 'Focus';
+  totalSeconds = phaseSeconds();
+  secondsLeft = totalSeconds;
+  updateDisplay();
+  updateRing();
+}
+
+function toggleTimer() {
+  if (running) {
+    pauseTimer();
+  } else {
+    startTimer();
+  }
+}
+
+function startTimer() {
+  currentTask = document.getElementById('taskInput').value.trim() || 'Untitled sprint';
+  running = true;
+  startedAt = Date.now();
+  document.getElementById('startBtn').textContent = 'Pause';
+  document.getElementById('mainCard').classList.add('running');
+  if (totalSeconds === 0 || secondsLeft === 0) {
+    totalSeconds = phaseSeconds();
+    secondsLeft = totalSeconds;
+  }
+  intervalId = setInterval(tick, 1000);
+}
+
+function pauseTimer() {
+  running = false;
+  clearInterval(intervalId);
+  document.getElementById('startBtn').textContent = 'Resume';
+  document.getElementById('mainCard').classList.remove('running');
+}
+
+function tick() {
+  if (mode === 'flow') {
+    secondsLeft++;  // count up in flow mode
+    totalSeconds = secondsLeft;
+    updateDisplay();
+    updateRing();
+    return;
+  }
+  secondsLeft--;
+  updateDisplay();
+  updateRing();
+  if (secondsLeft <= 0) {
+    phaseComplete();
+  }
+}
+
+function skipPhase() {
+  if (phase === 'focus' && running) {
+    // Log partial sprint
+    logEntry(phase, currentTask || document.getElementById('taskInput').value.trim() || 'Skipped sprint', Math.round((totalSeconds - secondsLeft) / 60));
+  }
+  clearInterval(intervalId);
+  running = false;
+  advancePhase();
+  document.getElementById('startBtn').textContent = 'Start';
+  document.getElementById('mainCard').classList.remove('running');
+  secondsLeft = totalSeconds;
+  updateDisplay();
+  updateRing();
+}
+
+function phaseComplete() {
+  clearInterval(intervalId);
+  running = false;
+  document.getElementById('mainCard').classList.remove('running');
+
+  if (phase === 'focus') {
+    completedFocusSprints++;
+    logEntry('focus', currentTask, parseInt(document.getElementById('focusDur').value));
+    recordHeat();
+    updateStats();
+    playTone(440, 0.3, 'sine');
+    showNotify('🎉 Sprint complete! Take a break.');
+  } else {
+    playTone(520, 0.2, 'sine');
+    showNotify('Break over — ready to focus?');
+  }
+
+  advancePhase();
+  secondsLeft = totalSeconds;
+  updateDisplay();
+  updateRing();
+  document.getElementById('startBtn').textContent = 'Start';
+  document.getElementById('phaseLabel').textContent = phaseDisplayName();
+}
+
+function advancePhase() {
+  if (mode === 'flow') { phase = 'focus'; document.body.classList.remove('break-mode'); return; }
+  if (phase === 'focus') {
+    if (completedFocusSprints % 4 === 0 && completedFocusSprints > 0) {
+      phase = 'longBreak';
+    } else {
+      phase = 'shortBreak';
+    }
+    document.body.classList.add('break-mode');
+  } else {
+    phase = 'focus';
+    sprintNumber++;
+    document.getElementById('sprintCount').textContent = 'Sprint ' + sprintNumber;
+    document.body.classList.remove('break-mode');
+  }
+  totalSeconds = phaseSeconds();
+  document.getElementById('phaseLabel').textContent = phaseDisplayName();
+}
+
+function phaseDisplayName() {
+  if (phase === 'focus') return 'Focus';
+  if (phase === 'shortBreak') return 'Short break';
+  return 'Long break';
+}
+
+// ── Display ───────────────────────────────────────────────────────────────────
+function updateDisplay() {
+  let s = secondsLeft;
+  if (mode === 'flow') s = secondsLeft; // count up
+  const m = Math.floor(Math.abs(s) / 60);
+  const sec = Math.abs(s) % 60;
+  document.getElementById('timeDisplay').textContent =
+    String(m).padStart(2,'0') + ':' + String(sec).padStart(2,'0');
+}
+
+function updateRing() {
+  const ring = document.getElementById('ringProgress');
+  if (mode === 'flow') {
+    ring.style.strokeDashoffset = 0;
+    return;
+  }
+  const pct = totalSeconds > 0 ? secondsLeft / totalSeconds : 1;
+  ring.style.strokeDasharray = CIRCUMFERENCE;
+  ring.style.strokeDashoffset = CIRCUMFERENCE * (1 - pct);
+}
+
+// ── Log ───────────────────────────────────────────────────────────────────────
+function logEntry(type, task, minutes) {
+  const data = loadData();
+  const entry = {
+    type,
+    task,
+    minutes,
+    time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  };
+  data.log.unshift(entry);
+  saveData(data);
+  renderLog();
+}
+
+function renderLog() {
+  const data = loadData();
+  const list = document.getElementById('logList');
+  if (!data.log.length) {
+    list.innerHTML = '<div class="log-empty">No sprints yet — start your first focus session!</div>';
+    return;
+  }
+  list.innerHTML = data.log.map(e => `
+    <div class="log-entry">
+      <div class="log-dot ${e.type === 'focus' ? 'focus' : 'break'}"></div>
+      <div class="log-task">${escHtml(e.task)}</div>
+      <div class="log-meta">${e.minutes}m &middot; ${e.time}</div>
+    </div>
+  `).join('');
+}
+
+function clearLog() {
+  const data = loadData();
+  data.log = [];
+  data.heatmap = {};
+  data.bestStreak = 0;
+  saveData(data);
+  renderLog();
+  renderHeatmap();
+  updateStats();
+}
+
+// ── Heatmap ───────────────────────────────────────────────────────────────────
+function recordHeat() {
+  const data = loadData();
+  const hour = new Date().getHours();
+  data.heatmap[hour] = (data.heatmap[hour] || 0) + 1;
+  saveData(data);
+  renderHeatmap();
+}
+
+function renderHeatmap() {
+  const data = loadData();
+  const grid = document.getElementById('heatmapGrid');
+  const labels = document.getElementById('heatLabels');
+  grid.innerHTML = '';
+  labels.innerHTML = '';
+
+  // Show 12h blocks: 8am–8pm
+  const hours = Array.from({length: 12}, (_, i) => i + 8);
+  const tooltip = document.getElementById('tooltip');
+
+  hours.forEach(h => {
+    const count = Math.min(data.heatmap[h] || 0, 4);
+    const cell = document.createElement('div');
+    cell.className = 'heat-cell';
+    if (count) cell.dataset.count = count;
+    const label = h < 12 ? `${h}am` : h === 12 ? '12pm' : `${h-12}pm`;
+    cell.addEventListener('mousemove', (e) => {
+      const sprints = data.heatmap[h] || 0;
+      tooltip.textContent = `${label} — ${sprints} sprint${sprints !== 1 ? 's' : ''}`;
+      tooltip.style.display = 'block';
+      tooltip.style.left = (e.clientX + 12) + 'px';
+      tooltip.style.top = (e.clientY - 28) + 'px';
+    });
+    cell.addEventListener('mouseleave', () => { tooltip.style.display = 'none'; });
+    grid.appendChild(cell);
+
+    const lbl = document.createElement('div');
+    lbl.className = 'heat-hour-label';
+    lbl.textContent = label;
+    labels.appendChild(lbl);
+  });
+}
+
+// ── Stats ─────────────────────────────────────────────────────────────────────
+function updateStats() {
+  const data = loadData();
+  const focusEntries = data.log.filter(e => e.type === 'focus');
+  const sprints = focusEntries.length;
+  const minutes = focusEntries.reduce((s, e) => s + e.minutes, 0);
+  // Simple streak: consecutive sprints from most recent
+  let streak = 0, maxStreak = 0, cur = 0;
+  for (const e of [...data.log].reverse()) {
+    if (e.type === 'focus') { cur++; maxStreak = Math.max(maxStreak, cur); }
+    else cur = 0;
+  }
+  data.bestStreak = Math.max(data.bestStreak || 0, maxStreak);
+  saveData(data);
+
+  document.getElementById('statSprints').textContent = sprints;
+  document.getElementById('statMinutes').textContent = minutes >= 60
+    ? Math.floor(minutes/60) + 'h ' + (minutes % 60) + 'm'
+    : minutes + 'm';
+  document.getElementById('statStreak').textContent = data.bestStreak;
+}
+
+// ── Sound ─────────────────────────────────────────────────────────────────────
+let audioCtx;
+function playTone(freq, dur, type) {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.type = type;
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+    osc.start(); osc.stop(audioCtx.currentTime + dur);
+  } catch(e) {}
+}
+
+// ── Notify ────────────────────────────────────────────────────────────────────
+let notifyTimeout;
+function showNotify(msg) {
+  const el = document.getElementById('notify');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(notifyTimeout);
+  notifyTimeout = setTimeout(() => el.classList.remove('show'), 3500);
+  if (Notification.permission === 'granted') {
+    new Notification('Focus Sprint', { body: msg, silent: true });
+  }
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ── Keyboard shortcuts ────────────────────────────────────────────────────────
+document.addEventListener('keydown', e => {
+  if (e.target === document.getElementById('taskInput')) return;
+  if (e.code === 'Space') { e.preventDefault(); toggleTimer(); }
+  if (e.code === 'KeyR') resetTimer();
+  if (e.code === 'KeyS') skipPhase();
+});
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+(function init() {
+  Notification.requestPermission().catch(() => {});
+  resetTimer();
+  renderLog();
+  renderHeatmap();
+  updateStats();
+  // Restore sprint count from log
+  const data = loadData();
+  const fc = data.log.filter(e => e.type === 'focus').length;
+  completedFocusSprints = fc;
+  sprintNumber = fc + 1;
+  document.getElementById('sprintCount').textContent = 'Sprint ' + sprintNumber;
+})();
+</script>
+</body>
+</html>
