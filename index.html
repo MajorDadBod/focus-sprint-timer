@@ -754,7 +754,6 @@ function phaseDisplayName() {
 // ── Display ───────────────────────────────────────────────────────────────────
 function updateDisplay() {
   let s = secondsLeft;
-  if (mode === 'flow') s = secondsLeft; // count up
   const m = Math.floor(Math.abs(s) / 60);
   const sec = Math.abs(s) % 60;
   document.getElementById('timeDisplay').textContent =
